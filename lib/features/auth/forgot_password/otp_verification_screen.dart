@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart'; // ضفنا الـ Provider
+import 'package:med_monitor/providers/auth_provider.dart'; // ضفنا مسار الـ Provider
 
 class OtpVerificationScreen extends StatefulWidget {
   const OtpVerificationScreen({Key? key}) : super(key: key);
@@ -20,7 +22,6 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     super.dispose();
   }
 
-
   void _onCodeChanged(String value, int index) {
     if (value.isNotEmpty) {
       if (index < 4) {
@@ -37,13 +38,12 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
   @override
   Widget build(BuildContext context) {
-
     final String userEmail = ModalRoute.of(context)?.settings.arguments as String? ?? "your email";
 
     return Scaffold(
       backgroundColor: const Color(0xFFF3F5FA),
       body: SafeArea(
-        child: SingleChildScrollView( // لحماية التصميم من الـ Keyboard Overflow
+        child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -53,24 +53,16 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
               const SizedBox(height: 40),
               const Text("Check your email", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Color(0xFF3B5BB5))),
               const SizedBox(height: 16),
-
-
               Text(
                 "We sent a reset link to $userEmail\nEnter 5 digit code that mentioned in the email",
                 style: const TextStyle(fontSize: 16, color: Colors.grey, height: 1.5),
               ),
-
               const SizedBox(height: 40),
-
-
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: List.generate(5, (index) => _buildOtpSlot(index)),
               ),
-
               const SizedBox(height: 40),
-
-
               _buildVerifyButton(userEmail),
             ],
           ),
@@ -113,14 +105,15 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
         ),
         onPressed: _isLoading ? null : () => _handleVerify(email),
         child: _isLoading
-            ? const CircularProgressIndicator(color: Colors.white)
+            ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
             : const Text("Verify Code", style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Color(0xffFFFFFF))),
       ),
     );
   }
 
-
+  // 🔥 الجزء اللي تم تعديله للربط الفعلي
   Future<void> _handleVerify(String email) async {
+    // تجميع الكود من الـ 5 مربعات
     String code = _controllers.map((c) => c.text).join();
 
     if (code.length < 5) {
@@ -131,18 +124,30 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     setState(() => _isLoading = true);
 
     try {
-      // هنا سيتم الربط:
-      // bool isSuccess = await ApiService.verifyOtp(email, code);
+      // نداء الـ Provider
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
 
-      await Future.delayed(const Duration(seconds: 2)); // محاكاة الـ API
+      bool isSuccess = await authProvider.verifyOtp(
+        email: email,
+        otpCode: code,
+      );
 
       if (!mounted) return;
 
+      if (isSuccess) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Code Verified!")));
 
-      Navigator.pushNamed(context, '/reset-password');
-
+        // الانتقال لصفحة تعيين كلمة المرور الجديدة مع تمرير الإيميل
+        Navigator.pushNamed(
+            context,
+            '/reset-password',
+            arguments: email
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Invalid or expired code, try again.")));
+      }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Invalid Code, try again.")));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("An error occurred, please try again.")));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -152,7 +157,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     return CircleAvatar(
       backgroundColor: Colors.white,
       child: IconButton(
-        icon: const Icon(Icons.arrow_back,color: Colors.black ,),
+        icon: const Icon(Icons.arrow_back, color: Colors.black),
         onPressed: () => Navigator.pop(context),
       ),
     );

@@ -1,165 +1,141 @@
 import 'package:flutter/material.dart';
+import '../../features/doctor/app_models.dart'; // تأكد من المسار الصحيح
+import '../../features/doctor/user_profile.dart';
+import '../../features/doctor/update_doctor_profile_screen.dart';
 
-class DoctorProfileScreen extends StatelessWidget {
-  const DoctorProfileScreen({Key? key}) : super(key: key);
+class DoctorProfileScreen extends StatefulWidget {
+  final UserProfile user;
+  final void Function(UserProfile) onUpdate;
+
+  const DoctorProfileScreen({
+    Key? key,
+    required this.user,
+    required this.onUpdate,
+  }) : super(key: key);
 
   @override
+  State<DoctorProfileScreen> createState() => _DoctorProfileScreenState();
+}
+
+class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
+  @override
   Widget build(BuildContext context) {
+    // تعريف القائمة مع التأكد من نوع البيانات
+    final List<ProfileFieldData> profileFields = [
+      ProfileFieldData(label: 'Email', value: widget.user.email),
+      ProfileFieldData(label: 'Password', value: '•' * widget.user.password.length),
+      ProfileFieldData(label: 'Date of birth', value: widget.user.dob),
+      ProfileFieldData(label: 'Gender', value: widget.user.gender),
+      ProfileFieldData(label: 'Phone', value: widget.user.phone)
+    ];
+
+    const Color headerColor = Color(0xFF719EFF);
+    const Color mainBackgroundColor = Color(0xFFEDF3FF);
+
     return Scaffold(
-      backgroundColor: const Color(0xFF7CA1FF),
-      extendBody: true,
+      backgroundColor: mainBackgroundColor,
       body: Column(
         children: [
-          const SizedBox(height: 50),
-          const Text(
-            "Profile",
-            style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 10),
-          const Text(
-            "Dr . Magdy Osama",
-            style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w500),
-          ),
-          const SizedBox(height: 20),
-          Center(
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: const BoxDecoration(color: Colors.white38, shape: BoxShape.circle),
-              child: const CircleAvatar(
-                radius: 75,
-                backgroundColor: Colors.white,
-                backgroundImage: AssetImage("assets/images/doctor2.jpg"),
+          Container(
+            width: double.infinity,
+            decoration: const BoxDecoration(
+              color: headerColor,
+              borderRadius: BorderRadius.only(
+                bottomLeft: Radius.circular(30),
+                bottomRight: Radius.circular(30),
               ),
             ),
-          ),
-          const SizedBox(height: 10),
-          const Text(
-            "Cardiologist",
-            style: TextStyle(color: Colors.white, fontSize: 18),
-          ),
-          const SizedBox(height: 25),
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(25, 40, 25, 100),
-              decoration: const BoxDecoration(
-                color: Color(0xFFE9EEF6),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(50)),
-              ),
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Column(
                   children: [
-                    _buildProfileInfoItem("Email", "magdy****gmail.com"),
-                    const SizedBox(height: 15),
-                    _buildProfileInfoItem("Password", "**************"),
-                    const SizedBox(height: 15),
-                    _buildProfileInfoItem("Date of birth", "11/9/2000"),
-                    const SizedBox(height: 15),
-                    _buildProfileInfoItem("Specialist", "radiologist"),
-                    const SizedBox(height: 15),
-                    _buildProfileInfoItem("Gender", "Male"),
-                    const SizedBox(height: 15),
-                    _buildProfileInfoItem("Phone", "01256789102"),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: IconButton(
+                          icon: const Icon(Icons.edit, color: Colors.white),
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => UpdateProfileScreen(
+                                  user: widget.user,
+                                  onSave: (updatedUser) {
+                                    widget.onUpdate(updatedUser);
+                                  },
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                    const Text(
+                      'Profile',
+                      style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      width: 100,
+                      height: 100,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 3),
+                        image: const DecorationImage(
+                          image: AssetImage('assets/doctor (1).png'),
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      widget.user.name,
+                      style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                    ),
                     const SizedBox(height: 20),
                   ],
                 ),
               ),
             ),
           ),
+          Expanded(
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(20, 25, 20, 100),
+              physics: const BouncingScrollPhysics(),
+              itemCount: profileFields.length,
+              itemBuilder: (context, index) => _buildProfileItem(profileFields[index]),
+            ),
+          ),
         ],
       ),
-      bottomNavigationBar: _buildCurvedBottomNav(context),
     );
   }
 
-  Widget _buildProfileInfoItem(String label, String value) {
+  Widget _buildProfileItem(ProfileFieldData data) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+      margin: const EdgeInsets.only(bottom: 15),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(15),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)],
+        border: Border.all(color: const Color(0xFFDDE7F5)),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 8, offset: const Offset(0, 4)),
+        ],
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: Color(0xFF3B5BB5), fontWeight: FontWeight.bold, fontSize: 16)),
-          Text(value, style: const TextStyle(color: Colors.grey, fontSize: 16)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCurvedBottomNav(BuildContext context) {
-    double deviceWidth = MediaQuery.of(context).size.width;
-    return Container(
-      height: 80,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          CustomPaint(
-            size: Size(deviceWidth, 80),
-            painter: _StaticCirclePainter(xOffsetPercent: 0.833),
-          ),
-          Positioned(
-            left: (deviceWidth * 0.833) - 30,
-            top: -10,
-            child: Container(
-              width: 60,
-              height: 60,
-              decoration: const BoxDecoration(color: Color(0xFF7CA1FF), shape: BoxShape.circle),
-              child: const Icon(Icons.person, color: Colors.white, size: 30),
-            ),
-          ),
-          SizedBox(
-            height: 80,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.home_outlined, color: Colors.white, size: 30),
-                  onPressed: () => Navigator.pushNamed(context, '/doctor'),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.assignment_turned_in_outlined, color: Colors.white, size: 30),
-                  onPressed: () => Navigator.pushNamed(context, '/tasks'),
-                ),
-                const SizedBox(width: 60), // مكان الـ Profile
-              ],
-            ),
+          Text(data.label, style: const TextStyle(color: Color(0xFF2E55A7), fontSize: 15, fontWeight: FontWeight.bold)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(data.value, textAlign: TextAlign.end, style: const TextStyle(color: Color(0xFF626262), fontSize: 14, fontWeight: FontWeight.w500)),
           ),
         ],
       ),
     );
   }
-} // نهاية كلاس DoctorProfileScreen
-
-// الكلاسات دي لازم تكون بره الكلاس الأساسي
-class _StaticCirclePainter extends CustomPainter {
-  final double xOffsetPercent;
-  _StaticCirclePainter({required this.xOffsetPercent});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // استخدمت اللون 0xFF3B5998 ليتماشى مع لون الـ Nav Bar
-    Paint paint = Paint()..color = const Color(0xFF719EFF)..style = PaintingStyle.fill;
-    double r = 35;
-    double x = size.width * xOffsetPercent;
-
-    Path path = Path()
-      ..moveTo(0, 20)
-      ..lineTo(x - r, 20)
-      ..arcToPoint(Offset(x + r, 20), radius: Radius.circular(r), clockwise: false)
-      ..lineTo(size.width, 20)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-
-    canvas.drawShadow(path, Colors.black, 5, true);
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

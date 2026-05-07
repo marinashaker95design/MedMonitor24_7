@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart'; // ضفنا الـ Provider
+import 'package:med_monitor/providers/auth_provider.dart'; // ضفنا مسار الـ Provider
 
 class ResetPasswordScreen extends StatefulWidget {
   const ResetPasswordScreen({Key? key}) : super(key: key);
@@ -23,24 +25,37 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     super.dispose();
   }
 
+  // 🔥 الجزء اللي تم تعديله للربط الفعلي
   Future<void> _updatePassword(String email) async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
 
     try {
-      /// 👇 مكان استدعاء الـ API
-      /// await ApiService.resetPassword(email: email, newPassword: _passwordController.text);
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
 
-      await Future.delayed(const Duration(seconds: 2));
+      // نداء الـ API من الـ Provider
+      bool isSuccess = await authProvider.resetPassword(
+        email: email,
+        newPassword: _passwordController.text,
+        confirmPassword: _confirmPasswordController.text,
+      );
 
       if (!mounted) return;
 
-      Navigator.pushNamed(context, '/update-password');
+      if (isSuccess) {
+        // لو نجح، نظهر رسالة نجاح ونرجعه لشاشة اللوجن
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Password updated successfully!")),
+        );
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Password updated successfully!")),
-      );
+        // مسح كل الـ screens اللي فات ويرجع للوجن كأنها بداية جديدة
+        Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Failed to update password. Please try again.")),
+        );
+      }
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text("Error: ${e.toString()}")),
@@ -52,6 +67,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // استلام الإيميل من شاشة الـ OTP
     final String userEmail = ModalRoute.of(context)?.settings.arguments as String? ?? "";
 
     return Scaffold(
@@ -110,7 +126,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     ),
                     onPressed: _isLoading ? null : () => _updatePassword(userEmail),
                     child: _isLoading
-                        ? const CircularProgressIndicator(color: Colors.white)
+                        ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                         : const Text("Update Password", style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white)),
                   ),
                 ),

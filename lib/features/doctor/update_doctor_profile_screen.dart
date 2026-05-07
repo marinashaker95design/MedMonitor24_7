@@ -1,174 +1,195 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
+// استبدلي السطر القديم بـ
+import 'package:med_monitor/features/doctor/user_profile.dart';
+class UpdateProfileScreen extends StatefulWidget {
+  final UserProfile user;
+  final Function(UserProfile) onSave;
 
-class UpdateDoctorProfileScreen extends StatefulWidget {
-  const UpdateDoctorProfileScreen({Key? key}) : super(key: key);
+  const UpdateProfileScreen({super.key, required this.user, required this.onSave});
 
   @override
-  State<UpdateDoctorProfileScreen> createState() => _UpdateDoctorProfileScreenState();
+  State<UpdateProfileScreen> createState() => _UpdateProfileScreenState();
 }
 
-class _UpdateDoctorProfileScreenState extends State<UpdateDoctorProfileScreen> {
-  // الكنترولرز للبيانات
-  final TextEditingController _nameController = TextEditingController(text: "Dr. Ahmed Ali");
-  final TextEditingController _roleController = TextEditingController(text: "Consultant");
-  final TextEditingController _phoneController = TextEditingController(text: "01012345678");
-  final TextEditingController _emailController = TextEditingController(text: "doctor@example.com");
-  final TextEditingController _dobController = TextEditingController(text: "1985-05-20");
-  final TextEditingController _specController = TextEditingController(text: "Cardiology");
+class _UpdateProfileScreenState extends State<UpdateProfileScreen> {
+  late TextEditingController _nameController;
+  late TextEditingController _phoneController;
+  late TextEditingController _dobController;
+  late TextEditingController _emailController;
+  late TextEditingController _passController;
+  late String _selectedGender;
 
-  String? _selectedGender = 'Male';
-  bool _isLoading = false;
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.user.name);
+    _phoneController = TextEditingController(text: widget.user.phone);
+    _dobController = TextEditingController(text: widget.user.dob);
+    _emailController = TextEditingController(text: widget.user.email);
+    _passController = TextEditingController(text: widget.user.password);
+    _selectedGender = widget.user.gender;
+  }
 
-  // دالة لاختيار التاريخ من البوكس (Date Picker)
-  // دالة لاختيار التاريخ مع تعديل الألوان
-  Future<void> _selectDate(BuildContext context) async {
-    DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime(1990),
-      firstDate: DateTime(1950),
-      lastDate: DateTime.now(),
-      // 🔥 هنا نقوم بتغيير الألوان
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: Color(0xFF7CA1FF), // لون الدائرة المختارة والشريط العلوي
-              onPrimary: Colors.white,    // لون النص فوق اللون الأساسي
-              onSurface: Color(0xFF3B5BB5), // لون أرقام الأيام والنصوص
-            ),
-            textButtonTheme: TextButtonThemeData(
-              style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF3B5BB5), // لون أزرار OK و Cancel
-              ),
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
+  // دالة حفظ البيانات في ذاكرة الجهاز (SharedPreferences)
+  Future<void> _saveToDisk(UserProfile user) async {
+    final prefs = await SharedPreferences.getInstance();
+    String userJson = jsonEncode({
+      'name': user.name,
+      'phone': user.phone,
+      'dob': user.dob,
+      'email': user.email,
+      'password': user.password,
+      'gender': user.gender,
+    });
+    await prefs.setString('user_profile', userJson);
+  }
 
-    if (picked != null) {
-      setState(() {
-        _dobController.text = "${picked.year}-${picked.month}-${picked.day}";
-      });
-    }
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _phoneController.dispose();
+    _dobController.dispose();
+    _emailController.dispose();
+    _passController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    const Color primaryBlue = Color(0xFF719EFF);
+    const Color textColor = Color(0xFF2E55A7);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFE9EEF6),
+      backgroundColor: const Color(0xFFEDF3FF),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF7CA1FF),
+        backgroundColor: primaryBlue,
         elevation: 0,
         centerTitle: true,
-        title: const Text("Profile", style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(bottom: Radius.circular(20))),
+        iconTheme: const IconThemeData(color: Colors.white),
+        title: const Text(
+          ' Profile', // تم تعديل العنوان ليتناسب مع اسم الكلاس
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 25),
+        padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            const SizedBox(height: 30),
-
+            // صورة البروفايل
             Center(
-              child: CircleAvatar(
-                radius: 65,
-                backgroundColor: Colors.white,
-                child: CircleAvatar(
-                  radius: 60,
-                  backgroundImage: AssetImage("assets/images/doctor2.jpg"),
+              child: Container(
+                width: 120,
+                height: 120,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.indigo[900],
+                  image: const DecorationImage(
+                    image: AssetImage('assets/doctor (1).png'),
+                    fit: BoxFit.cover,
+                  ),
                 ),
               ),
             ),
-
             const SizedBox(height: 30),
 
-            _buildTextField("Name", _nameController),
+            // حقول الإدخال
+            _buildEditField("Name", _nameController),
             const SizedBox(height: 15),
-            _buildTextField("Role", _roleController),
+            _buildEditField("Phone", _phoneController),
             const SizedBox(height: 15),
-            _buildTextField("Phone", _phoneController),
+            _buildEditField("Date of birth", _dobController, isDate: true),
             const SizedBox(height: 15),
-            _buildTextField("Email", _emailController),
+            _buildEditField("Email", _emailController),
             const SizedBox(height: 15),
-
-            // حقل التاريخ مع خاصية الضغط لفتح البوكس
-            _buildTextField(
-                "Date of birth",
-                _dobController,
-                isDate: true,
-                onTap: () => _selectDate(context)
-            ),
-
-            const SizedBox(height: 15),
-            _buildTextField("Specialization", _specController),
+            _buildEditField("Password", _passController, isPassword: true),
 
             const SizedBox(height: 20),
-            _buildGenderSelection(),
+
+            // اختيار الجنس
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Radio<String>(
+                  value: 'Male',
+                  groupValue: _selectedGender,
+                  onChanged: (v) => setState(() => _selectedGender = v!),
+                  activeColor: primaryBlue,
+                ),
+                const Text('Male', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+                const SizedBox(width: 40),
+                Radio<String>(
+                  value: 'Female',
+                  groupValue: _selectedGender,
+                  onChanged: (v) => setState(() => _selectedGender = v!),
+                  activeColor: primaryBlue,
+                ),
+                const Text('Female', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+              ],
+            ),
+
             const SizedBox(height: 30),
-            _buildUpdateButton(),
-            const SizedBox(height: 30),
+
+            // زر التحديث
+            SizedBox(
+              width: double.infinity,
+              height: 55,
+              child: ElevatedButton(
+                onPressed: () async {
+                  // 1. إنشاء الكائن الجديد بالبيانات المحدثة
+                  UserProfile updatedUser = UserProfile(
+                    name: _nameController.text.trim().isEmpty ? widget.user.name : _nameController.text,
+                    phone: _phoneController.text.trim().isEmpty ? widget.user.phone : _phoneController.text,
+                    dob: _dobController.text.trim().isEmpty ? widget.user.dob : _dobController.text,
+                    email: _emailController.text.trim().isEmpty ? widget.user.email : _emailController.text,
+                    password: _passController.text.trim().isEmpty ? widget.user.password : _passController.text,
+                    gender: _selectedGender,
+                  );
+
+                  // 2. حفظ البيانات في الذاكرة الدائمة
+                  await _saveToDisk(updatedUser);
+
+                  // 3. إرجاع الكائن المحدث للواجهة السابقة والرجوع
+                  widget.onSave(updatedUser);
+                  Navigator.of(context).pop();
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primaryBlue,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: const Text(
+                  'Update Profile',
+                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildTextField(String label, TextEditingController controller, {bool isDate = false, VoidCallback? onTap}) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Color(0xffFFFFFF),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0xFF719EFF).withOpacity(0.5)),
-      ),
-      child: TextFormField(
-        controller: controller,
-        readOnly: isDate, // نجعله للقراءة فقط إذا كان تاريخ ليجبر المستخدم على الضغط على الأيقونة
-        onTap: onTap,
-        decoration: InputDecoration(
-          labelText: label,
-          labelStyle: const TextStyle(color: Colors.grey),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-          border: InputBorder.none,
-          suffixIcon: isDate
-              ? IconButton(icon: const Icon(Icons.calendar_month_outlined, color: Color(0xFF7CA1FF)), onPressed: onTap)
-              : null,
+  // ويدجت لبناء حقول النص بشكل موحد
+  Widget _buildEditField(String label, TextEditingController controller, {bool isPassword = false, bool isDate = false}) {
+    return TextField(
+      controller: controller,
+      obscureText: isPassword,
+      style: const TextStyle(color: Color(0xFF2E55A7), fontWeight: FontWeight.w600),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: const TextStyle(color: Color(0xFF719EFF), fontSize: 14),
+        filled: true,
+        fillColor: Colors.white,
+        suffixIcon: isDate ? const Icon(Icons.calendar_today_outlined, color: Colors.grey) : null,
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFF719EFF)),
         ),
-      ),
-    );
-  }
-
-  // ... (بقية الميثودز للـ Gender و الزر كما هي في الكود السابق)
-  Widget _buildGenderSelection() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Radio<String>(value: 'Male', groupValue: _selectedGender, activeColor: const Color(0xFF7CA1FF), onChanged: (v) => setState(() => _selectedGender = v)),
-        const Text("Male", style: TextStyle(color: Color(0xFF3B5BB5), fontSize: 18, fontWeight: FontWeight.w600)),
-        const SizedBox(width: 40),
-        Radio<String>(value: 'Female', groupValue: _selectedGender, activeColor: const Color(0xFF7CA1FF), onChanged: (v) => setState(() => _selectedGender = v)),
-        const Text("Female", style: TextStyle(color: Color(0xFF3B5BB5), fontSize: 18, fontWeight: FontWeight.w600)),
-      ],
-    );
-  }
-
-  Widget _buildUpdateButton() {
-    return SizedBox(
-      width: double.infinity,
-      height: 55,
-      child: ElevatedButton(
-        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF7CA1FF), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
-        onPressed: _isLoading ? null : () {
-          setState(() => _isLoading = true);
-          Future.delayed(const Duration(seconds: 2), () {
-            if (mounted) {
-              setState(() => _isLoading = false);
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Profile Updated Successfully!")));
-            }
-          });
-        },
-        child: _isLoading ? const CircularProgressIndicator(color: Colors.white) : const Text("Update Profile", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFF2E55A7), width: 2),
+        ),
       ),
     );
   }

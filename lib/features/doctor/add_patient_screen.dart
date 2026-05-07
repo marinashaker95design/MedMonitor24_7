@@ -1,148 +1,105 @@
 import 'package:flutter/material.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'user_profile.dart'; // تأكدي من استيراد ملف اليوزر
+
 class AddPatientScreen extends StatefulWidget {
-  const AddPatientScreen({super.key});
+  // ✅ إضافة الحقول المطلوبة لحل أيرور الـ main.dart
+  final UserProfile user;
+  final Function(UserProfile) onUpdate;
+
+  const AddPatientScreen({
+    super.key,
+    required this.user,
+    required this.onUpdate,
+  });
 
   @override
   State<AddPatientScreen> createState() => _AddPatientScreenState();
 }
 
 class _AddPatientScreenState extends State<AddPatientScreen> {
-
   final nameController = TextEditingController();
-  final idController = TextEditingController();
   final ageController = TextEditingController();
-  final heightController = TextEditingController();
-  final weightController = TextEditingController();
-  final phoneController = TextEditingController();
-  final nurseController = TextEditingController();
+  final diagnosisController = TextEditingController(); // تم تغييره ليناسب الباك إيند
+  final historyController = TextEditingController(); // تم تغييره ليناسب الباك إيند
 
   String gender = "Male";
+  bool isLoading = false;
+
+  // ✅ استخدام رابط الباك إيند الحقيقي بتاعك
+  final String apiUrl = "http://medmonitor.runasp.net/AdmissionRequest/Create";
+
   Future<void> sendPatientRequest() async {
-    final url = Uri.parse("http://YOUR_API_URL/api/patient");
+    if (nameController.text.isEmpty || ageController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Please fill name and age")),
+      );
+      return;
+    }
+
+    setState(() => isLoading = true);
 
     try {
       final response = await http.post(
-        url,
+        Uri.parse(apiUrl),
         headers: {"Content-Type": "application/json"},
         body: jsonEncode({
-          "name": nameController.text,
-          "id": idController.text,
-          "age": ageController.text,
-          "gender": gender,
-          "height": heightController.text,
-          "weight": weightController.text,
-          "companionPhone": phoneController.text,
-          "nurseName": nurseController.text
+          // الحقول دي بناءً على AdmissionRequestDto في الـ C#
+          "patientName": nameController.text,
+          "age": int.tryParse(ageController.text) ?? 0,
+          "doctorId": widget.user.name, // أو Id الدكتور لو متاح
+          "diagnosis": diagnosisController.text,
+          "medicalHistory": historyController.text,
+          "status": 0, // Pending
         }),
       );
 
       if (!mounted) return;
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        final responseData = jsonDecode(response.body);
-        String status = responseData['status'];
-        Navigator.pushNamed(
-            context,
-            '/patientStatus',
-            arguments: status
-        );
-      }
-      else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Failed to send request")),
+          const SnackBar(content: Text("Request Sent Successfully!")),
+        );
+        Navigator.pop(context); // العودة للهوم بعد النجاح
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Failed: ${response.body}")),
         );
       }
     } catch (e) {
       print("Error: $e");
+    } finally {
+      setState(() => isLoading = false);
     }
   }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xffE9EEF6),
-
       appBar: AppBar(
         backgroundColor: const Color(0xff6D8FEF),
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back,
-            color:Colors.white,
-          ),
-          onPressed: (){
-            Navigator.pop(context);
-          },
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => Navigator.pop(context),
         ),
         centerTitle: true,
         title: const Text(
           "Add patient",
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
       ),
-
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-
-            buildField("Name", nameController),
-            buildField("ID", idController),
-            buildField("Age", ageController),
-
-            const SizedBox(height: 15),
-
-            const Text(
-              "Gender",
-              style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xff2F4F9F)),
-            ),
-
-            const SizedBox(height: 10),
-
-            Row(
-              children: [
-
-                Checkbox(
-                  value: gender == "Male",
-                  onChanged: (value) {
-                    setState(() {
-                      gender = "Male";
-                    });
-                  },
-                ),
-                const Text("Male",
-                    style: TextStyle(
-                        fontSize: 18,
-                        color: Color(0xff2F4F9F))),
-
-                const SizedBox(width: 40),
-
-                Checkbox(
-                  value: gender == "Female",
-                  onChanged: (value) {
-                    setState(() {
-                      gender = "Female";
-                    });
-                  },
-                ),
-                const Text("Female",
-                    style: TextStyle(
-                        fontSize: 18,
-                        color: Color(0xff2F4F9F))),
-              ],
-            ),
-
-            buildField("Height", heightController),
-            buildField("Weight", weightController),
-            buildField("Companion Phone", phoneController),
-            buildField("Nurse Name", nurseController),
+            buildField("Patient Name", nameController),
+            buildField("Age", ageController, isNumber: true),
+            buildField("Medical History", historyController),
+            buildField("Diagnosis", diagnosisController),
 
             const SizedBox(height: 30),
 
@@ -152,65 +109,39 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xff6D8FEF),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                 ),
-                onPressed: () {
-
-                  // هنا بعدين هنضيف API
-                  sendPatientRequest();
-                },
-                child: const Text(
+                onPressed: isLoading ? null : sendPatientRequest,
+                child: isLoading
+                    ? const CircularProgressIndicator(color: Colors.white)
+                    : const Text(
                   "Send Request",
-                  style: TextStyle(
-                      fontSize: 17.54,
-                      color: Colors.white,
-                      fontWeight: FontWeight.w100),
+                  style: TextStyle(fontSize: 17, color: Colors.white),
                 ),
               ),
             ),
-
-            const SizedBox(height: 30),
           ],
         ),
       ),
     );
   }
 
-
-  Widget buildField(String title, TextEditingController controller){
+  Widget buildField(String title, TextEditingController controller, {bool isNumber = false}) {
     return Padding(
       padding: const EdgeInsets.only(top: 15),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-
-          Text(
-            title,
-            style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Color(0xff2F4F9F)),
-          ),
-
+          Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xff2F4F9F))),
           const SizedBox(height: 8),
-
           TextField(
             controller: controller,
+            keyboardType: isNumber ? TextInputType.number : TextInputType.text,
             decoration: InputDecoration(
               filled: true,
               fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(15),
-                borderSide: const BorderSide(
-                    color: Color(0xff6D8FEF)),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(15),
-                borderSide: const BorderSide(
-                    color: Color(0xff6D8FEF)),
-              ),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: Color(0xff6D8FEF))),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: Color(0xff6D8FEF))),
             ),
           ),
         ],

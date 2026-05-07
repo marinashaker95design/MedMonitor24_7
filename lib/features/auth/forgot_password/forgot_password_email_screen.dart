@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:med_monitor/providers/auth_provider.dart';
 
 class ForgotPasswordEmailScreen extends StatefulWidget {
   const ForgotPasswordEmailScreen({super.key});
@@ -34,18 +36,18 @@ class _ForgotPasswordEmailScreenState extends State<ForgotPasswordEmailScreen> {
                 const SizedBox(height: 20),
                 _buildBackButton(context),
                 const SizedBox(height: 40),
-                const Text("Forgot password", style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: Color(0xff2F4F9F))),
+                const Text("Forgot password",
+                    style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: Color(0xff2F4F9F))),
                 const SizedBox(height: 15),
-                const Text("Please enter your email to reset the password", style: TextStyle(fontSize: 16, color: Colors.grey)),
+                const Text("Please enter your email to reset the password",
+                    style: TextStyle(fontSize: 16, color: Colors.grey)),
                 const SizedBox(height: 40),
-
 
                 TextFormField(
                   controller: emailController,
                   keyboardType: TextInputType.emailAddress,
                   validator: (value) {
                     if (value == null || value.isEmpty) return "Email is required";
-
                     if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
                       return "Please enter a valid email";
                     }
@@ -64,7 +66,6 @@ class _ForgotPasswordEmailScreenState extends State<ForgotPasswordEmailScreen> {
     );
   }
 
-
   Widget _buildResetButton() {
     return SizedBox(
       width: double.infinity,
@@ -74,10 +75,52 @@ class _ForgotPasswordEmailScreenState extends State<ForgotPasswordEmailScreen> {
           backgroundColor: const Color(0xff719EFF),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
         ),
-        onPressed: isLoading ? null : _resetPassword,
+        onPressed: isLoading ? null : () async {
+          // 1. التأكد من صحة البيانات
+          if (!_formKey.currentState!.validate()) return;
+
+          setState(() => isLoading = true);
+
+          try {
+            final authProvider = Provider.of<AuthProvider>(context, listen: false);
+
+            // 2. نداء الـ API
+            bool isSent = await authProvider.forgetPassword(emailController.text.trim());
+
+            if (!mounted) return;
+
+            if (isSent) {
+              // 3. نجاح العملية والانتقال لـ OTP
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text("Reset code sent to your email!")),
+              );
+              Navigator.pushNamed(
+                context,
+                '/otp',
+                arguments: emailController.text.trim(),
+              );
+            } else {
+              // 4. فشل العملية
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text("Email not found or connection error")),
+              );
+            }
+          } catch (e) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text("An error occurred, please try again.")),
+            );
+          } finally {
+            if (mounted) setState(() => isLoading = false);
+          }
+        },
         child: isLoading
-            ? const CircularProgressIndicator(color: Colors.white)
-            : const Text("Reset Password", style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+            ? const SizedBox(
+            height: 20,
+            width: 20,
+            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)
+        )
+            : const Text("Reset Password",
+            style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
       ),
     );
   }
@@ -102,38 +145,5 @@ class _ForgotPasswordEmailScreenState extends State<ForgotPasswordEmailScreen> {
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: Color(0xff5F84E8))),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: Color(0xff5F84E8))),
     );
-  }
-
-  /// =========================================
-  /// 🔥 ميثود الـ Backend الجاهزة
-  /// =========================================
-  Future<void> _resetPassword() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    setState(() => isLoading = true);
-
-    try {
-      // هنا ستضعين:
-      // var response = await ApiService.sendResetCode(emailController.text);
-
-      await Future.delayed(const Duration(seconds: 2)); // محاكاة الطلب
-
-      if (!mounted) return;
-
-      // الانتقال لصفحة الـ OTP مع تمرير الإيميل (ستحتاجينه هناك لإتمام العملية)
-      Navigator.pushNamed(
-          context,
-          '/otp',
-          arguments: emailController.text
-      );
-
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Something went wrong, please try again.")),
-      );
-    } finally {
-      if (mounted) setState(() => isLoading = false);
-    }
   }
 }
